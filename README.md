@@ -139,6 +139,23 @@ Start the API:
 uvicorn app.main:app --reload
 ```
 
+## Customer chat interface
+
+Open <http://127.0.0.1:8000/> after starting the API. The page is served by
+FastAPI from `app/static/`; it submits questions to `POST /cctv-agent` and its
+clear-conversation action calls `POST /conversation-history`. The interface
+shows the classifier's route and short reason, plus whether returned camera
+information is mock, recent, stale, or unavailable. It does not claim that a
+live camera feed is connected: the current camera service returns mock data.
+
+In development mode, requests use the configured development identity (by
+default `dev-user` in `demo-household`) unless `X-User-ID` and
+`X-Household-ID` are provided by the caller. In bearer mode, connect the page
+to the application's real sign-in flow and provide the resulting request
+headers through `window.CCTV_AGENT_CONFIG.getAuthHeaders()` before
+`/assets/chat.js` loads. Do not put a shared bearer token in this static page or
+in browser JavaScript; browser-visible credentials are not secret.
+
 ## Jaeger request tracing
 
 Tracing is enabled in `configs/app.yaml` and exports OpenTelemetry traces over

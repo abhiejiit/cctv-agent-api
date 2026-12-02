@@ -7,11 +7,13 @@ import logging
 import re
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import AsyncIterator
 
 import httpx
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from opentelemetry import trace
 from opentelemetry.trace import Status, StatusCode
 
@@ -34,6 +36,7 @@ from app.workflow.request_flow import RequestWorkflow
 
 
 REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
 def create_app(settings: AppSettings | None = None) -> FastAPI:
@@ -132,6 +135,16 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     application.state.settings = configured_settings
     application.state.metrics = AppMetrics()
     application.state.tracer_provider = None
+
+    application.mount(
+        "/assets",
+        StaticFiles(directory=STATIC_DIR / "assets"),
+        name="frontend-assets",
+    )
+
+    @application.get("/", include_in_schema=False)
+    async def customer_chat() -> FileResponse:
+        return FileResponse(STATIC_DIR / "index.html")
 
     @application.middleware("http")
     async def request_id_middleware(request: Request, call_next):
