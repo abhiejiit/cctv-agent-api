@@ -65,50 +65,49 @@ class RequestWorkflow:
         self._conversation_history_service = conversation_history_service
         self._tracing_config = tracing_config or TracingConfig()
 
+    async def _load_conversation_history(self, state: RequestState, workflow_span: Span) -> None:
+        """Load prior context only after the request has passed both guardrails."""
+        if self._conversation_history_service is None:
+            state.conversation_history_status = "disabled"
+            _record_history_span(
+                workflow_span, state, self._tracing_config.capture_conversation_history
+            )
+            return
+
+        history_started = time.perf_counter()
+        with tracer.start_as_current_span("cctv.conversation_history.load") as history_span:
+            try:
+                state.conversation_history = await self._conversation_history_service.get_recent_turns(
+                    state.principal
+                )
+                state.conversation_history_status = "available"
+                self._metrics.observe_stage(
+                    "conversation_history", "ok", time.perf_counter() - history_started
+                )
+            except Exception as exc:
+                state.conversation_history = []
+                state.conversation_history_status = "unavailable"
+                history_span.set_attribute("error.type", type(exc).__name__)
+                self._metrics.observe_stage(
+                    "conversation_history", "error", time.perf_counter() - history_started
+                )
+                logger.warning(
+                    "Conversation history unavailable operation=load error_type=%s",
+                    type(exc).__name__,
+                )
+
+            _record_history_span(
+                history_span, state, self._tracing_config.capture_conversation_history
+            )
+            _record_history_span(
+                workflow_span, state, self._tracing_config.capture_conversation_history
+            )
+
     async def run(self, state: RequestState) -> RequestState:
         """Inspect input, record findings, then classify into a closed intent set."""
         with tracer.start_as_current_span("cctv.request.workflow") as workflow_span:
             workflow_span.set_attribute("cctv.request_id", state.request_id)
             logger.info("Request workflow started request_id=%s", state.request_id)
-            if self._conversation_history_service is None:
-                state.conversation_history_status = "disabled"
-                _record_history_span(
-                    workflow_span, state, self._tracing_config.capture_conversation_history
-                )
-            else:
-                history_started = time.perf_counter()
-                with tracer.start_as_current_span("cctv.conversation_history.load") as history_span:
-                    try:
-                        state.conversation_history = (
-                            await self._conversation_history_service.get_recent_turns(state.principal)
-                        )
-                        state.conversation_history_status = "available"
-                        _record_history_span(
-                            history_span, state, self._tracing_config.capture_conversation_history
-                        )
-                        _record_history_span(
-                            workflow_span, state, self._tracing_config.capture_conversation_history
-                        )
-                        self._metrics.observe_stage(
-                            "conversation_history", "ok", time.perf_counter() - history_started
-                        )
-                    except Exception as exc:
-                        state.conversation_history = []
-                        state.conversation_history_status = "unavailable"
-                        history_span.set_attribute("error.type", type(exc).__name__)
-                        _record_history_span(
-                            history_span, state, self._tracing_config.capture_conversation_history
-                        )
-                        _record_history_span(
-                            workflow_span, state, self._tracing_config.capture_conversation_history
-                        )
-                        self._metrics.observe_stage(
-                            "conversation_history", "error", time.perf_counter() - history_started
-                        )
-                        logger.warning(
-                            "Conversation history unavailable operation=load error_type=%s",
-                            type(exc).__name__,
-                        )
             with tracer.start_as_current_span("cctv.input_guardrails") as guardrail_span:
                 stage_started = time.perf_counter()
                 guardrail_result = self._guardrails.inspect(state.user_message)
@@ -197,6 +196,9 @@ class RequestWorkflow:
                         ",".join(assessment.topics),
                     )
                     return state
+
+            # Load context only for a request that passed deterministic and LLM policy checks.
+            await self._load_conversation_history(state, workflow_span)
 
             try:
                 stage_started = time.perf_counter()
