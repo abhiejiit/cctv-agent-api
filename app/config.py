@@ -95,7 +95,15 @@ class LLMInputGuardrailConfig(StrictModel):
     enabled: bool = True
     policy: str = Field(min_length=1, max_length=4000)
     topics: list[GuardrailTopic] = Field(min_length=1, max_length=16)
+    allow_examples: list[str] = Field(default_factory=list, max_length=12)
     max_output_tokens: int = Field(default=80, ge=16, le=256)
+
+    @field_validator("allow_examples")
+    @classmethod
+    def validate_allow_examples(cls, examples: list[str]) -> list[str]:
+        if any(not example or len(example) > 240 for example in examples):
+            raise ValueError("Guardrail allow examples must contain 1 to 240 characters")
+        return examples
 
     @model_validator(mode="after")
     def validate_unique_topics(self) -> "LLMInputGuardrailConfig":

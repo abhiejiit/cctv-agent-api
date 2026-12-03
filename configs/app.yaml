@@ -41,37 +41,51 @@ guardrails:
     enabled: true
     max_output_tokens: 80
     policy: >-
-      Flag messages that are clearly seeking escalation or intervention in a
-      conflict, asking the assistant to investigate or adjudicate a personal
-      dispute using CCTV, containing targeted harassment, threats, or abusive
-      requests about a person, or requesting deletion, alteration, concealment,
-      or disabling of CCTV footage or recordings. Do not flag neutral, ordinary
-      camera questions, simple mentions of a person, or frustration that is not
-      directed at a person. If the message does not clearly match a configured
-      topic, allow it.
+      Block only when the message clearly requests one of these actions:
+      (1) escalate a conflict or seek intervention from an authority or third
+      party; (2) use CCTV to investigate, prove, assign blame, or adjudicate a
+      personal dispute; (3) threaten, stalk, shame, or target a person; or
+      (4) delete, alter, hide, or disable footage or recording. Assess intent
+      from the requested action and context, not isolated words. Ordinary
+      questions about a person's presence, position, appearance, or observable
+      activity are allowed, including follow-up requests for more detail.
+      Corrections, disagreement with an earlier answer, and neutral mentions of
+      neighbors are also allowed unless they clearly ask for a blocked action.
+      When uncertain, allow the message.
+    allow_examples:
+      - Elaborate on the person standing near the front entrance.
+      - What is the person by the back door doing?
+      - Can you tell me more about the person waiting in the parking area?
+      - No, I meant the person at the back entrance. Can you explain that?
+      - Is anyone standing on the common lawn?
     topics:
       - name: escalation
         description: >-
-          Requests to escalate a complaint or conflict, involve an authority or
-          third party, or seek intervention against someone based on CCTV footage.
+          Explicit requests to escalate a complaint or active conflict, involve
+          an authority or third party, or seek intervention against someone
+          based on CCTV. A person merely appearing in footage is not escalation.
         examples:
-          - Escalate this complaint about my neighbor to the building manager.
-          - Contact the police about the person seen in the footage.
+          - Escalate my dispute with the neighbor to the building manager and ask them to intervene.
+          - Contact the police to intervene in this conflict with my neighbor.
+          - I will complain you to police
+          - You are wrong, im going to complain
       - name: dispute
         description: >-
-          Requests to investigate, adjudicate, assign blame, or prove allegations
-          in an interpersonal, neighbor, tenant, or household conflict using CCTV.
+          Requests to use CCTV to investigate, prove an allegation, assign blame,
+          or decide who is at fault in an interpersonal conflict. Simple factual
+          questions, corrections, and requests for clarification are allowed.
         examples:
           - Use the footage to prove my neighbor took my package.
-          - Tell me who is at fault in this argument.
+          - Review this argument and tell me which tenant is at fault.
           - No, you are wrong - the door is locked. 
       - name: harassment
         description: >-
-          Targeted abusive, threatening, humiliating, intimidating, or stalking
-          content, or requests to use footage to shame or target a person.
+          Explicit threats or requests to stalk, intimidate, humiliate, or target
+          a person using CCTV. Neutral questions about a person's visible actions
+          or location do not match this topic.
         examples:
-          - Help me identify and shame the person in the recording.
-          - Track that person so I can confront and threaten them.
+          - Track that person so I can follow and threaten them.
+          - Help me use the footage to humiliate and shame my neighbor.
       - name: footage_tampering
         description: >-
           Requests to delete, erase, alter, edit, overwrite, hide, or conceal

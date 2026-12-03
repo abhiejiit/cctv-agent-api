@@ -307,10 +307,12 @@ configured under `guardrails.llm_filter` in `configs/app.yaml`. The default
 topics are escalation, dispute, harassment, and footage tampering; each topic
 has a description and examples to guide the filter. Direct footage deletion,
 alteration, concealment, and recording-disable requests also match the
-configurable deterministic `footage_tampering` pattern. Edit the policy,
-topics, examples, or pattern in `configs/app.yaml` to adjust these checks. Set
-`enabled: false` to disable the LLM filter; deterministic pattern checks still
-run.
+configurable deterministic `footage_tampering` pattern. `allow_examples`
+provides ordinary camera questions that the model must allow; this is useful
+for preventing neutral person/activity questions and follow-ups from being
+misread as harassment or disputes. Edit the policy, topics, allow examples, or
+pattern in `configs/app.yaml` to adjust these checks. Set `enabled: false` to
+disable the LLM filter; deterministic pattern checks still run.
 
 When the filter flags a request, intent classification is skipped and the API
 returns the common message `we're sorry, we cannot proceed with that`, with

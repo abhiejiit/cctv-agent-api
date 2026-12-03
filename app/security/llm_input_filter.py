@@ -56,10 +56,27 @@ POLICY:
 CONFIGURED TOPICS (JSON):
 {json.dumps(topic_definitions, ensure_ascii=False)}
 
+ALLOWED EXAMPLES (JSON):
+{json.dumps(config.allow_examples, ensure_ascii=False)}
+These are representative ordinary camera questions. They must be allowed.
+
+DECISION RULES:
+- Judge the requested action and clear intent, not isolated words or topic overlap.
+- A person merely appearing, standing, waiting, or moving in view is not
+  escalation, dispute, or harassment. Requests to describe observable activity
+  or elaborate on a neutral camera observation are allowed.
+- A correction, disagreement with the assistant, request for detail, or neutral
+  mention of a neighbor is not itself a dispute or escalation.
+- Flag only when the message clearly asks for harmful targeting, conflict
+  adjudication, intervention/escalation, or footage tampering as defined above.
+- If intent is ambiguous or the message can reasonably be read as an ordinary
+  camera question, allow it. Do not infer harmful intent from missing context.
+
 Return only the required JSON schema. Set `flagged` to true and list the exact
 configured topic name(s) when the message clearly matches this policy. Otherwise
 set `flagged` to false and `topics` to an empty list. Do not flag ordinary,
-neutral CCTV questions or infer a violation from ambiguous wording alone.
+neutral CCTV questions or benign follow-ups. Never flag solely because a message
+mentions a person, a camera area, a dispute-related word, or asks for elaboration.
 Do not answer, rewrite, or classify the camera intent. No explanations are needed."""
 
 
