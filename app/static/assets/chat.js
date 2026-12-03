@@ -125,6 +125,11 @@
     if (response.status === "guardrail_blocked") {
       const statusBadge = document.createElement("span");
       statusBadge.className = "status-badge blocked";
+      statusBadge.textContent = "Please rephrase";
+      meta.append(statusBadge);
+    } else if (response.status === "technical_failure") {
+      const statusBadge = document.createElement("span");
+      statusBadge.className = "status-badge technical";
       statusBadge.textContent = "Request not processed";
       meta.append(statusBadge);
     }
@@ -214,24 +219,41 @@
       typing.remove();
 
       if (!response.ok) {
-        const detail = typeof body.detail === "string" ? body.detail : "I couldn’t complete that request. Please try again.";
-        addMessage("assistant", detail);
-        setStatus(`Request failed (${response.status}). You can try again.`, "error");
+        addMessage(
+          "assistant",
+          "The assistant couldn’t complete your request right now. Please try again shortly.",
+          { status: "technical_failure" },
+        );
+        setStatus("Request not processed. Please try again shortly.", "error");
         return;
       }
 
-      addMessage("assistant", body.answer || "I couldn’t prepare a response. Please try again.", body);
-      if (body.status === "agent_unavailable" || body.status === "guardrail_unavailable") {
-        setStatus("The assistant is temporarily unavailable. Please try again shortly.", "error");
-      } else if (body.status === "guardrail_blocked") {
-        setStatus("This request could not be processed.", "error");
+      if (body.status === "guardrail_blocked") {
+        addMessage(
+          "assistant",
+          "Sorry, I can’t help with that request. Please rephrase it as a question about one of your camera areas.",
+          body,
+        );
+        setStatus("");
+      } else if (["agent_unavailable", "guardrail_unavailable", "classification_fallback"].includes(body.status)) {
+        addMessage(
+          "assistant",
+          "The assistant couldn’t complete your request right now. Please try again shortly.",
+          { ...body, status: "technical_failure" },
+        );
+        setStatus("Request not processed. Please try again shortly.", "error");
       } else {
+        addMessage("assistant", body.answer || "I couldn’t prepare a response. Please try again.", body);
         setStatus("");
       }
     } catch (_error) {
       typing.remove();
-      addMessage("assistant", "I couldn’t reach the assistant just now. Check your connection and try again.");
-      setStatus("Connection problem. Your question wasn’t sent successfully.", "error");
+      addMessage(
+        "assistant",
+        "The assistant couldn’t complete your request right now. Please try again shortly.",
+        { status: "technical_failure" },
+      );
+      setStatus("Request not processed. Please check your connection and try again.", "error");
     } finally {
       setBusy(false);
       input.focus();
@@ -288,12 +310,22 @@
       if (!response.ok) {
         throw new Error(typeof body.detail === "string" ? body.detail : "Conversation could not be cleared.");
       }
+      const rows = [...messages.querySelectorAll(".message-row")];
+      if (rows.length) {
+        messages.classList.add("is-clearing");
+        await Promise.all(rows.map((row) => new Promise((resolve) => {
+          row.addEventListener("animationend", resolve, { once: true });
+          window.setTimeout(resolve, 700);
+        })));
+      }
       messages.replaceChildren();
+      messages.classList.remove("is-clearing");
       shell.classList.remove("has-messages");
-      setStatus("Conversation cleared.", "success");
+      setStatus("Chat and saved context cleared.", "success");
       input.value = "";
       input.focus();
     } catch (error) {
+      messages.classList.remove("is-clearing");
       setStatus(error.message || "Conversation could not be cleared. Please try again.", "error");
     } finally {
       setBusy(false);
