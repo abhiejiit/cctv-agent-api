@@ -3,6 +3,7 @@
 import logging
 import json
 import time
+import asyncio
 
 from app.config import CameraCatalog, TracingConfig
 from app.orchestration.intent_router import CrewAIExecutionError, IntentAgentRouter
@@ -144,18 +145,32 @@ class RequestWorkflow:
                 logger.warning("Request blocked by guardrails request_id=%s", state.request_id)
                 return state
 
+            # Intent classification needs recent context, so load it before starting
+            # both model calls. The topical guardrail and classifier then run concurrently.
+            await self._load_conversation_history(state, workflow_span)
+
+            classification_started = time.perf_counter()
             if self._llm_input_filter.enabled:
-                stage_started = time.perf_counter()
-                try:
-                    assessment = await self._llm_input_filter.assess(
-                        guardrail_result.normalized_message
+                guardrail_started = time.perf_counter()
+                guardrail_task = asyncio.create_task(
+                    self._llm_input_filter.assess(guardrail_result.normalized_message)
+                )
+                classification_task = asyncio.create_task(
+                    self._classifier.classify(
+                        guardrail_result.normalized_message,
+                        state.conversation_history,
                     )
-                except LLMInputGuardrailError:
+                )
+                guardrail_result_llm, classification_result = await asyncio.gather(
+                    guardrail_task,
+                    classification_task,
+                    return_exceptions=True,
+                )
+
+                if isinstance(guardrail_result_llm, Exception):
                     self._metrics.observe_stage(
-                        "guardrail_llm", "error", time.perf_counter() - stage_started
+                        "guardrail_llm", "error", time.perf_counter() - guardrail_started
                     )
-                    # Fail closed: do not run the intent classifier when policy
-                    # evaluation did not complete reliably.
                     state.guardrail_status = "unavailable"
                     state.intent = IntentLabel.INTENT_CLARIFY
                     state.classification_reason = GUARDRAIL_END_MESSAGE
@@ -167,19 +182,19 @@ class RequestWorkflow:
                     workflow_span.set_attribute("cctv.intent", state.intent.value)
                     workflow_span.set_attribute("cctv.workflow_status", state.workflow_status)
                     logger.warning(
-                        "Request stopped because LLM input guardrail is unavailable request_id=%s",
+                        "Request stopped because LLM input guardrail is unavailable request_id=%s error_type=%s",
                         state.request_id,
+                        type(guardrail_result_llm).__name__,
                     )
                     return state
 
                 self._metrics.observe_stage(
                     "guardrail_llm",
-                    "blocked" if assessment.flagged else "ok",
-                    time.perf_counter() - stage_started,
+                    "blocked" if guardrail_result_llm.flagged else "ok",
+                    time.perf_counter() - guardrail_started,
                 )
-
-                state.guardrail_topics = assessment.topics
-                if assessment.flagged:
+                state.guardrail_topics = guardrail_result_llm.topics
+                if guardrail_result_llm.flagged:
                     state.guardrail_status = "blocked"
                     state.intent = IntentLabel.INTENT_CLARIFY
                     state.classification_reason = GUARDRAIL_END_MESSAGE
@@ -187,33 +202,36 @@ class RequestWorkflow:
                     state.workflow_status = "guardrail_blocked"
                     state.agent_response = GUARDRAIL_END_MESSAGE
                     workflow_span.set_attribute("cctv.guardrail.status", "blocked")
-                    workflow_span.set_attribute("cctv.guardrail.topics", assessment.topics)
+                    workflow_span.set_attribute("cctv.guardrail.topics", guardrail_result_llm.topics)
                     workflow_span.set_attribute("cctv.intent", state.intent.value)
                     workflow_span.set_attribute("cctv.workflow_status", state.workflow_status)
                     logger.info(
                         "Request blocked by LLM input guardrail request_id=%s topics=%s",
                         state.request_id,
-                        ",".join(assessment.topics),
+                        ",".join(guardrail_result_llm.topics),
                     )
                     return state
-
-            # Load context only for a request that passed deterministic and LLM policy checks.
-            await self._load_conversation_history(state, workflow_span)
-
-            try:
-                stage_started = time.perf_counter()
-                with tracer.start_as_current_span("cctv.intent_classification"):
-                    classification = await self._classifier.classify(
+            else:
+                try:
+                    classification_result = await self._classifier.classify(
                         guardrail_result.normalized_message,
                         state.conversation_history,
                     )
+                except LLMClassifierError as exc:
+                    classification_result = exc
+
+            try:
+                with tracer.start_as_current_span("cctv.intent_classification"):
+                    if isinstance(classification_result, BaseException):
+                        raise classification_result
+                    classification = classification_result
                 state.intent = classification.intent
                 state.classification_reason = classification.reason
                 state.classification_source = "llm"
                 state.workflow_status = "classified"
             except LLMClassifierError:
                 self._metrics.observe_stage(
-                    "classifier", "error", time.perf_counter() - stage_started
+                    "classifier", "error", time.perf_counter() - classification_started
                 )
                 # Fail closed to a clarification path; do not invent a camera route.
                 state.intent = IntentLabel.INTENT_CLARIFY
@@ -226,7 +244,7 @@ class RequestWorkflow:
                 logger.warning("Request used classifier fallback request_id=%s", state.request_id)
             else:
                 self._metrics.observe_stage(
-                    "classifier", "ok", time.perf_counter() - stage_started
+                    "classifier", "ok", time.perf_counter() - classification_started
                 )
             workflow_span.set_attribute("cctv.intent", state.intent.value)
             workflow_span.set_attribute("cctv.workflow_status", state.workflow_status)
