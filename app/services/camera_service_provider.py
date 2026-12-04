@@ -11,3 +11,9 @@ _camera_data_service: CameraDataService = MockCameraDataService()
 def get_camera_data_service() -> CameraDataService:
     """Return the configured camera data-service adapter."""
     return _camera_data_service
+
+
+def configure_camera_data_service(service: CameraDataService) -> None:
+    """Install the configured adapter during application startup."""
+    global _camera_data_service
+    _camera_data_service = service

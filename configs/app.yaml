@@ -155,7 +155,7 @@ tracing:
   # Development-only debugging: this includes conversation text in Jaeger.
   capture_conversation_history: true
   capture_tool_inputs: false
-  capture_tool_outputs: false
+  capture_tool_outputs: true
 
 metrics:
   enabled: true
@@ -169,5 +169,18 @@ conversation_history:
   ttl_seconds: 604800
   connect_timeout_seconds: 1
   socket_timeout_seconds: 1
+
+object_detection:
+  enabled: true
+  images_directory: sample data
+  observations_directory: data/observations
+  model_path: yolo26n.pt
+  confidence_threshold: 0.25
+  image_extensions: [.jpg, .jpeg, .png, .webp]
+  camera_folders:
+    demo-front-entrance: front_entrance
+    demo-parking: parking
+    demo-back-entrance: back_entrance
+    demo-common-lawn: common_lawn
 
 camera_catalog_file: configs/cameras.yaml

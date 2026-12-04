@@ -57,7 +57,7 @@ def reset_tool_invocation_context(token: Token) -> None:
     _tool_context.reset(token)
 
 
-def _resolve_camera_id(intent_name: str, entity: str, property_name: str | None) -> str:
+def _resolve_camera_id(intent_name: str, entity: str) -> str:
     context = _tool_context.get()
     if context is None:
         raise PermissionError("Camera tool has no authorized request context")
@@ -72,9 +72,6 @@ def _resolve_camera_id(intent_name: str, entity: str, property_name: str | None)
         raise PermissionError("Camera access is not authorized")
     if entity not in definition.entities:
         raise ValueError(f"Entity is not supported by {intent_name}")
-    allowed_properties = definition.properties.get(entity, [])
-    if property_name is not None and property_name not in allowed_properties:
-        raise ValueError(f"Property is not supported for {entity}")
     return definition.camera_id
 
 
@@ -126,6 +123,14 @@ def _trace_service_call(
             span.set_attribute("crewai.tool.execution.elapsed_ms", elapsed_ms)
             span.set_attribute("crewai.tool.camera_id", result.camera_id)  # type: ignore[attr-defined]
             span.set_attribute("crewai.tool.data_source", result.source)  # type: ignore[attr-defined]
+            span.set_attribute("crewai.tool.data_status", result.data_status)  # type: ignore[attr-defined]
+            span.set_attribute("crewai.tool.snapshot.captured_at", result.captured_at.isoformat())  # type: ignore[attr-defined]
+            if hasattr(result, "detections"):
+                span.set_attribute("crewai.tool.detection_count", len(result.detections))  # type: ignore[attr-defined]
+            if getattr(result, "image_name", None):
+                span.set_attribute("crewai.tool.image_name", result.image_name)  # type: ignore[attr-defined]
+            if getattr(result, "model_name", None):
+                span.set_attribute("crewai.tool.model_name", result.model_name)  # type: ignore[attr-defined]
             context = _tool_context.get()
             if context is not None:
                 context.observation_metadata = {
@@ -168,6 +173,7 @@ def _trace_service_call(
                         "crewai.tool.last.output.json",
                         output_json[:_MAX_TOOL_TRACE_CHARS],
                     )
+                    parent_span.set_attribute("crewai.tool.last.output.truncated", len(output_json) > _MAX_TOOL_TRACE_CHARS)
             logger.info(
                 "CrewAI tool completed tool=%s elapsed_ms=%d output_length=%d output=%s",
                 tool_name,
@@ -207,22 +213,20 @@ def _trace_service_call(
 def fetch_front_entrance_details(
     entity_requested: str,
     user_question: str,
-    property_requested: str | None = None,
 ) -> str:
     """Call the camera service for an entity and optional property at the front entrance."""
     params = FrontEntranceToolInput(
         entity_requested=entity_requested,
-        property_requested=property_requested,
         user_question=user_question,
     )
-    camera_id = _resolve_camera_id("front_entrance", params.entity_requested, params.property_requested)
+    camera_id = _resolve_camera_id("front_entrance", params.entity_requested)
     return _trace_service_call(
         "fetch_front_entrance_details",
         params,
         lambda: get_camera_data_service().fetch_entity(
             camera_id=camera_id,
             entity_requested=params.entity_requested,
-            property_requested=params.property_requested,
+            property_requested=None,
             user_question=params.user_question,
         ),
     )
@@ -231,22 +235,20 @@ def fetch_front_entrance_details(
 def fetch_parking_details(
     entity_requested: str,
     user_question: str,
-    property_requested: str | None = None,
 ) -> str:
     """Call the camera service for an entity and optional property in parking."""
     params = ParkingToolInput(
         entity_requested=entity_requested,
-        property_requested=property_requested,
         user_question=user_question,
     )
-    camera_id = _resolve_camera_id("parking", params.entity_requested, params.property_requested)
+    camera_id = _resolve_camera_id("parking", params.entity_requested)
     return _trace_service_call(
         "fetch_parking_details",
         params,
         lambda: get_camera_data_service().fetch_entity(
             camera_id=camera_id,
             entity_requested=params.entity_requested,
-            property_requested=params.property_requested,
+            property_requested=None,
             user_question=params.user_question,
         ),
     )
@@ -258,7 +260,7 @@ def get_parking_occupancy(metric_requested: str, user_question: str) -> str:
         metric_requested=metric_requested,
         user_question=user_question,
     )
-    camera_id = _resolve_camera_id("parking", "vehicle", None)
+    camera_id = _resolve_camera_id("parking", "vehicle")
     return _trace_service_call(
         "get_parking_occupancy",
         params,
@@ -273,22 +275,20 @@ def get_parking_occupancy(metric_requested: str, user_question: str) -> str:
 def fetch_back_entrance_details(
     entity_requested: str,
     user_question: str,
-    property_requested: str | None = None,
 ) -> str:
     """Call the camera service for an entity and optional property at the back entrance."""
     params = BackEntranceToolInput(
         entity_requested=entity_requested,
-        property_requested=property_requested,
         user_question=user_question,
     )
-    camera_id = _resolve_camera_id("back_entrance", params.entity_requested, params.property_requested)
+    camera_id = _resolve_camera_id("back_entrance", params.entity_requested)
     return _trace_service_call(
         "fetch_back_entrance_details",
         params,
         lambda: get_camera_data_service().fetch_entity(
             camera_id=camera_id,
             entity_requested=params.entity_requested,
-            property_requested=params.property_requested,
+            property_requested=None,
             user_question=params.user_question,
         ),
     )
@@ -297,22 +297,20 @@ def fetch_back_entrance_details(
 def fetch_common_lawn_details(
     entity_requested: str,
     user_question: str,
-    property_requested: str | None = None,
 ) -> str:
     """Call the camera service for an entity and optional property on the common lawn."""
     params = CommonLawnToolInput(
         entity_requested=entity_requested,
-        property_requested=property_requested,
         user_question=user_question,
     )
-    camera_id = _resolve_camera_id("common_lawn", params.entity_requested, params.property_requested)
+    camera_id = _resolve_camera_id("common_lawn", params.entity_requested)
     return _trace_service_call(
         "fetch_common_lawn_details",
         params,
         lambda: get_camera_data_service().fetch_entity(
             camera_id=camera_id,
             entity_requested=params.entity_requested,
-            property_requested=params.property_requested,
+            property_requested=None,
             user_question=params.user_question,
         ),
     )
@@ -325,13 +323,13 @@ def _tool_registry() -> dict[str, object]:
     return {
         "fetch_front_entrance_details": Tool(
             name="fetch_front_entrance_details",
-            description="For front entrance questions. Extract entity_requested, optional property_requested, and the original user_question before fetching the camera snapshot.",
+            description="For front entrance questions. Provide entity_requested and user_question. Returns all detections from a randomly selected sample image.",
             func=fetch_front_entrance_details,
             args_schema=FrontEntranceToolInput,
         ),
         "fetch_parking_details": Tool(
             name="fetch_parking_details",
-            description="For a specific object in parking. Extract entity_requested, optional property_requested, and the original user_question before fetching the camera snapshot.",
+            description="For parking object questions. Provide entity_requested and user_question. Returns all detections from a randomly selected sample image.",
             func=fetch_parking_details,
             args_schema=ParkingToolInput,
         ),
@@ -343,13 +341,13 @@ def _tool_registry() -> dict[str, object]:
         ),
         "fetch_back_entrance_details": Tool(
             name="fetch_back_entrance_details",
-            description="For back entrance questions. Extract entity_requested, optional property_requested, and the original user_question before fetching the camera snapshot.",
+            description="For back entrance questions. Provide entity_requested and user_question. Returns all detections from a randomly selected sample image.",
             func=fetch_back_entrance_details,
             args_schema=BackEntranceToolInput,
         ),
         "fetch_common_lawn_details": Tool(
             name="fetch_common_lawn_details",
-            description="For common lawn questions. Extract entity_requested, optional property_requested, and the original user_question before fetching the camera snapshot.",
+            description="For common lawn questions. Provide entity_requested and user_question. Returns all detections from a randomly selected sample image.",
             func=fetch_common_lawn_details,
             args_schema=CommonLawnToolInput,
         ),

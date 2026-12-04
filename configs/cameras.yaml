@@ -11,13 +11,8 @@ intents:
       - Is someone near the front door?
       - Was a package left by the entryway?
     camera_id: demo-front-entrance
-    entities: [door, window, person, vehicle, package]
-    properties:
-      door: [presence, open_closed]
-      window: [presence, open_closed]
-      person: [presence, count]
-      vehicle: [presence, count]
-      package: [presence, count]
+    entities: [person, vehicle, car, truck, bus, motorcycle, bicycle, backpack, handbag, suitcase, umbrella, dog, cat, bird]
+    properties: {}
 
   parking:
     description: |
@@ -29,13 +24,8 @@ intents:
       - How many vehicles are in the car park?
       - Are there both cars and motorcycles in the parking lot?
     camera_id: demo-parking
-    entities: [person, vehicle, car, motorcycle, bicycle]
-    properties:
-      person: [presence, count]
-      vehicle: [presence, count]
-      car: [presence, count]
-      motorcycle: [presence, count]
-      bicycle: [presence, count]
+    entities: [person, vehicle, car, truck, bus, motorcycle, bicycle, backpack, handbag, suitcase]
+    properties: {}
 
   back_entrance:
     description: |
@@ -46,13 +36,8 @@ intents:
       - Is anyone at the rear entrance?
       - Is there a person in the backyard?
     camera_id: demo-back-entrance
-    entities: [door, window, person, vehicle, package]
-    properties:
-      door: [presence, open_closed]
-      window: [presence, open_closed]
-      person: [presence, count]
-      vehicle: [presence, count]
-      package: [presence, count]
+    entities: [person, vehicle, car, truck, bus, motorcycle, bicycle, backpack, handbag, suitcase, umbrella, dog, cat, bird]
+    properties: {}
 
   common_lawn:
     description: |
@@ -63,12 +48,8 @@ intents:
       - Are there animals in the garden?
       - Is a vehicle parked in the shared yard?
     camera_id: demo-common-lawn
-    entities: [person, vehicle, animal, package]
-    properties:
-      person: [presence, count]
-      vehicle: [presence, count]
-      animal: [presence, count]
-      package: [presence, count]
+    entities: [person, vehicle, car, truck, bus, motorcycle, bicycle, animal, dog, cat, bird, horse, sheep, cow]
+    properties: {}
 
   greetings:
     description: |

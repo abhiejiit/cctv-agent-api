@@ -13,11 +13,6 @@ class CameraToolInput(BaseModel):
         max_length=40,
         description="Object class inferred from the user's question, such as door, person, or car.",
     )
-    property_requested: str | None = Field(
-        default=None,
-        max_length=40,
-        description="Requested attribute such as presence, count, or open_closed; omit when not applicable.",
-    )
     user_question: str = Field(
         min_length=1,
         max_length=500,

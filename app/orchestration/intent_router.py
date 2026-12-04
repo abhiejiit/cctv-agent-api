@@ -47,10 +47,10 @@ def build_agent_task_description(
     if agent_config.tools_enabled:
         response_rules = f"""Call exactly the most relevant configured camera tool for the user's request.
 Populate the selected tool's Pydantic input schema from the user's message.
-For entity tools, set entity_requested to the object class, property_requested
-to the requested state or metric when applicable (otherwise null), and
-user_question to the original concise question. For example, "Is the front
-door closed?" maps to entity_requested="door" and property_requested="open_closed".
+For entity tools, set entity_requested to the object class and user_question
+to the original concise question. These tools return all detected classes from
+the selected sample image; they do not accept or infer object properties such
+as a door's open/closed state.
 Before selecting a tool or answering, review the entire supplied conversation
 history from oldest to newest. Track the current topic, camera/location, entities
 and properties already discussed, any clarification question and the user's
@@ -61,8 +61,6 @@ follow-up; prefer the latest relevant exchange, and ask for clarification if
 the context conflicts or remains ambiguous. The current message and its
 corrections take precedence over earlier turns. Do not treat an earlier request
 as a new request unless the current message refers to it.
-For a general parking availability question, use get_parking_occupancy and set
-metric_requested to available_spaces, occupied_spaces, or vehicle_count.
 Do not guess missing values; ask a brief clarification if a required value
 cannot be inferred. Read the returned JSON carefully.
 Answer the user's question using only fields present in that tool result. If the

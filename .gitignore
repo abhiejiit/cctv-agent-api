@@ -13,3 +13,5 @@ object_detection_YOLO.py
 .crewai/last_run.json
 .crewai/last_run.lock
 .agents
+data/observations/
+sample data/

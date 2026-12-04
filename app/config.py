@@ -220,6 +220,16 @@ class ConversationHistoryConfig(StrictModel):
     socket_timeout_seconds: float = Field(default=1.0, gt=0, le=30)
 
 
+class ObjectDetectionConfig(StrictModel):
+    enabled: bool = False
+    images_directory: str = "sample data"
+    observations_directory: str = "data/observations"
+    model_path: str = "yolo26n.pt"
+    confidence_threshold: float = Field(default=0.25, ge=0, le=1)
+    image_extensions: list[str] = Field(default_factory=lambda: [".jpg", ".jpeg", ".png", ".webp"])
+    camera_folders: dict[str, str] = Field(default_factory=dict)
+
+
 class CameraIntentConfig(StrictModel):
     description: str = Field(min_length=1, max_length=500)
     aliases: list[str] = Field(default_factory=list)
@@ -285,6 +295,7 @@ class AppSettings(StrictModel):
     tracing: TracingConfig = Field(default_factory=TracingConfig)
     metrics: MetricsConfig = Field(default_factory=MetricsConfig)
     conversation_history: ConversationHistoryConfig = Field(default_factory=ConversationHistoryConfig)
+    object_detection: ObjectDetectionConfig = Field(default_factory=ObjectDetectionConfig)
     camera_catalog_file: str = "configs/cameras.yaml"
     camera_catalog: CameraCatalog | None = None
 

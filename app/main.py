@@ -29,6 +29,9 @@ from app.services.conversation_history_service import (
     ConversationHistoryService,
     create_redis_client,
 )
+from app.services.camera_service_provider import configure_camera_data_service
+from app.services.mock_camera_data_service import MockCameraDataService
+from app.services.yolo_image_camera_data_service import YOLOImageCameraDataService
 from app.telemetry.logging import bind_request_log_span, configure_logging, reset_request_log_span
 from app.telemetry.metrics import AppMetrics
 from app.telemetry.tracing import configure_tracing, flush_tracing, instrument_http_client
@@ -63,6 +66,13 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         application.state.tracer_provider = provider
         history_service: ConversationHistoryService | None = None
         try:
+            camera_data_service = (
+                YOLOImageCameraDataService(configured_settings.object_detection)
+                if configured_settings.object_detection.enabled
+                else MockCameraDataService()
+            )
+            configure_camera_data_service(camera_data_service)
+            application.state.camera_data_service = camera_data_service
             if configured_settings.conversation_history.enabled:
                 redis_client = create_redis_client(
                     configured_settings.conversation_history.redis_url,

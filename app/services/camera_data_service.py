@@ -29,6 +29,8 @@ class CameraSnapshot(BaseModel):
     detected: bool
     count: int = Field(ge=0)
     detections: list[Detection] = Field(default_factory=list)
+    image_name: str | None = None
+    model_name: str | None = None
 
 
 class ParkingSummary(BaseModel):

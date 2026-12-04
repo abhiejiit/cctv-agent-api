@@ -77,9 +77,19 @@ Clear the current authenticated user's queue with `POST /conversation-history`.
 The endpoint deletes only that household/user key and returns `{"status":"cleared"}`;
 it does not flush the shared Redis database.
 
-The API dependency set does not install the optional vision experiment
-packages. Install `requirements-vision.txt` only when working on the local YOLO
-experiment.
+The API dependency set does not install vision packages. The configured
+`object_detection.enabled` option enables on-demand YOLO analysis of a random
+image from each camera's folder under `sample data/`.
+
+**UNDER sample data/ folder, Create folders : [common_lawn,front_entrace,parking,back_entrance] and add in sample cctv photos. (I havent added due to license issues.) feel free to experiment!**
+
+Install the optional
+vision dependencies with `python -m pip install -r requirements-vision.txt`.
+Each selected image is analyzed by the configured local `yolo26n.pt` model;
+the full detection snapshot is returned to the agent and persisted as JSON
+under `data/observations/<camera_id>/`. Results are labeled `mock` because
+they come from sample images, not a live camera. YOLO object detection does not
+determine door state or available parking spaces.
 
 The provider, model name, base URL, chat/readiness paths, sampling options,
 request limits, authentication mode, and guardrail patterns are in
