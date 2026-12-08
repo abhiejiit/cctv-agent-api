@@ -323,13 +323,13 @@ def _tool_registry() -> dict[str, object]:
     return {
         "fetch_front_entrance_details": Tool(
             name="fetch_front_entrance_details",
-            description="For front entrance questions. Provide entity_requested and user_question. Returns all detections from a randomly selected sample image.",
+            description="For front entrance questions. Provide entity_requested and user_question. Returns available detections for the front entrance area.",
             func=fetch_front_entrance_details,
             args_schema=FrontEntranceToolInput,
         ),
         "fetch_parking_details": Tool(
             name="fetch_parking_details",
-            description="For parking object questions. Provide entity_requested and user_question. Returns all detections from a randomly selected sample image.",
+            description="For parking object questions. Provide entity_requested and user_question. Returns available detections for the parking area.",
             func=fetch_parking_details,
             args_schema=ParkingToolInput,
         ),
@@ -341,13 +341,13 @@ def _tool_registry() -> dict[str, object]:
         ),
         "fetch_back_entrance_details": Tool(
             name="fetch_back_entrance_details",
-            description="For back entrance questions. Provide entity_requested and user_question. Returns all detections from a randomly selected sample image.",
+            description="For back entrance questions. Provide entity_requested and user_question. Returns available detections for the back entrance area.",
             func=fetch_back_entrance_details,
             args_schema=BackEntranceToolInput,
         ),
         "fetch_common_lawn_details": Tool(
             name="fetch_common_lawn_details",
-            description="For common lawn questions. Provide entity_requested and user_question. Returns all detections from a randomly selected sample image.",
+            description="For common lawn questions. Provide entity_requested and user_question. Returns available detections for the common lawn area.",
             func=fetch_common_lawn_details,
             args_schema=CommonLawnToolInput,
         ),

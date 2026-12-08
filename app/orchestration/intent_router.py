@@ -46,29 +46,21 @@ def build_agent_task_description(
     capabilities = "\n".join(f"- {capability}" for capability in agent_config.capabilities)
     if agent_config.tools_enabled:
         response_rules = f"""Call exactly the most relevant configured camera tool for the user's request.
-Populate the selected tool's Pydantic input schema from the user's message.
-For entity tools, set entity_requested to the object class and user_question
-to the original concise question. These tools return all detected classes from
-the selected sample image; they do not accept or infer object properties such
-as a door's open/closed state.
-Before selecting a tool or answering, review the entire supplied conversation
-history from oldest to newest. Track the current topic, camera/location, entities
-and properties already discussed, any clarification question and the user's
-answer to it, corrections, and relevant preferences. Use that context to
-interpret the current request and avoid repeating information already answered.
-Recent conversation can supply a missing location or entity for a clear
-follow-up; prefer the latest relevant exchange, and ask for clarification if
-the context conflicts or remains ambiguous. The current message and its
-corrections take precedence over earlier turns. Do not treat an earlier request
-as a new request unless the current message refers to it.
-Do not guess missing values; ask a brief clarification if a required value
-cannot be inferred. Read the returned JSON carefully.
-Answer the user's question using only fields present in that tool result. If the
-requested entity or property is unsupported, absent, or cannot be resolved from
-the response, kindly say you cannot determine it and offer only the capabilities
-listed below. Never guess or claim observations absent from the result. Be
-friendly, kind, calm, and concise. Never sound aggressive, blame or shame the
-user, or imply mock data came from live footage.
+Populate the tool's inputs from the current question and relevant conversation context. The tool returns the complete detections array for its
+camera area. Match the requested object against each detection's class_name;
+for presence questions, answer yes if a matching detection exists and no if it
+does not. For counts, count matching detections yourself. The top-level count
+is the total of all object classes and is not the requested-class count.
+Never require a property field such as "presence". Available detections do not
+establish door/window state, identity, intent, or parking-space availability.
+Answer the current question first in one or two short sentences. Use a warm, friendly, kind
+natural tone without any filler, repeated caveats, or a capability list
+unless the request cannot be answered.
+Use conversation history only to resolve references and corrections; the
+current question takes precedence. NEVER INVENT DETAILS or infer activity,
+identity, or attributes absent from the tool response. If the requested class is not
+supported or not detected, say so plainly and offer one useful supported
+alternative from this agent's capabilities.
 
 Capabilities you can help with:
 {capabilities}"""
@@ -86,9 +78,6 @@ Examples:
 
 Tool-use and response rules:
 {response_rules}
-If a tool result has data_status="mock", clearly state that you are reporting
-synthetic demo data and have not checked live footage.
-
 Review the entire conversation history before deciding what the current user
 means and before forming your answer. Combine relevant prior context with the
 current request: use prior turns to resolve references, respect corrections,
